@@ -205,11 +205,17 @@ for b in n-gcc n-clang p-gcc ct-ZRCH; do
     echo "-- $b: $("$W/b/$b/run" check <v.bin | tail -n 1) (exit ${PIPESTATUS[0]})"
 done
 echo "-- baseline .bin/gcc: $("$W/ws/.bin/gcc" check <v.bin | tail -n 1)"
-# guard really armed: the same native tree with a 4 KiB limit must hit it
+# guard really armed: the same native tree with smaller limits must hit it
+# (natively and under memcheck); 28000 is just below the measured use
 d=$W/b/n-gcc
-gcc-13 "${COMMON[@]/-Werror/}" -D_POSIX_C_SOURCE=200809L -DPQV_STACK_LIMIT=4096 -I"$INC" -c "$RUNNER_C" -o "$d/runner4k.o" 2>/dev/null &&
-    gcc-13 "$d/runner4k.o" "$d/tree.o" -o "$d/run4k" -lpthread &&
-    { "$d/run4k" check <v8.bin >/dev/null 2>"$W/g.txt"; echo "-- 4 KiB guard: exit $? $(cat "$W/g.txt")"; }
+rf=()
+for f in "${COMMON[@]}"; do case $f in -pedantic | -Werror) ;; *) rf+=("$f") ;; esac; done
+for lim in 4096 28000 32768; do
+    gcc-13 "${rf[@]}" -D_POSIX_C_SOURCE=200809L -DPQV_STACK_LIMIT=$lim -I"$INC" -c "$RUNNER_C" -o "$d/runner-$lim.o" &&
+        gcc-13 "$d/runner-$lim.o" "$d/tree.o" -o "$d/run-$lim" -lpthread || { echo "guard build $lim failed"; continue; }
+    "$d/run-$lim" check <v8.bin >/dev/null 2>"$W/g.txt"; echo "-- guard $lim native: exit $? $(head -c 200 "$W/g.txt")"
+    valgrind -q --error-exitcode=99 "$d/run-$lim" check <v8.bin >/dev/null 2>"$W/g.txt"; echo "-- guard $lim memcheck: exit $? $(grep -v '^==' "$W/g.txt" | head -c 200)"
+done
 
 sec "Q9 object: n-gcc tree (before objcopy)"
 nm -P "$W/b/n-gcc/tree-raw.o" | awk '$2 ~ /^[UuwvVCDdBbGgSs]$/ || $2 == "T"'
