@@ -234,6 +234,8 @@ if [ -f "$W/b/n-sha3/asm.o" ]; then
     echo "-- n-sha3 asm.o:"
     objdump -d --no-show-raw-insn "$W/b/n-sha3/asm.o" | awk -F'\t' 'NF>=2 && $1 ~ /^ *[0-9a-f]+:$/ {split($2,a," "); print a[1]}' | sort -u | tr '\n' ' '; echo
 fi
+echo "-- odd mnemonics in context (x86 padding/prefixes):"
+objdump -d "$W/b/n-gcc/asm.o" "$W/b/n-gcc/entry.o" | grep -E -w 'xchg|rep|data16|cs|nopw|nopl' | sort -k2 | awk -F'\t' '{print $2"\t"$3}' | sort | uniq -c | sort -rn | head -20
 echo "-- function symbols in asm.o:"; nm -P "$W/b/n-gcc/asm.o" | awk '$2=="T"{print $1}' | tr '\n' ' '; echo
 
 sec "Q6 valgrind wall per verify (ct-ZRCH memcheck on 96 above; repeat timing on workload)"
