@@ -133,7 +133,7 @@ callgrind_run() {
     mkdir -p "$d"
     t0=$(now)
     (cd "$d" && valgrind --tool=callgrind --toggle-collect=pqv_measured --collect-atstart=no \
-        --separate-threads=no -q --callgrind-out-file="$d/cg.out" "$1" check <"$2" >"$d/out.txt" 2>"$d/err.txt")
+        --separate-threads=no -q --callgrind-out-file="$d/cg.out" "$1" check <"$W/$2" >"$d/out.txt" 2>"$d/err.txt")
     echo "callgrind exit $?, wall $(el "$t0") for $3 cases; $(head -c 300 "$d/err.txt")"
     T callgrind "$d" "$3"
 }
