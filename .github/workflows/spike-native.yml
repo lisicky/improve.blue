@@ -1,0 +1,37 @@
+# Spike only (branch spike/native-valgrind): the mldsa44-verify judge's
+# Valgrind checks on mldsa-native's native backends, on both runner arches.
+name: spike-native
+on:
+  push:
+    branches: ["spike/native-valgrind"]
+permissions:
+  contents: read
+jobs:
+  x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: spike
+        run: W=$RUNNER_TEMP/spike bash spike/run.sh pipeline 2>&1 | tee $RUNNER_TEMP/spike.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-x86_64
+          path: |
+            ${{ runner.temp }}/spike.txt
+            ${{ runner.temp }}/spike/logs/
+  aarch64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: spike
+        run: W=$RUNNER_TEMP/spike bash spike/run.sh pipeline 2>&1 | tee $RUNNER_TEMP/spike.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-aarch64
+          path: |
+            ${{ runner.temp }}/spike.txt
+            ${{ runner.temp }}/spike/logs/
