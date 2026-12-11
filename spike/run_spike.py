@@ -60,6 +60,7 @@ def meta():
         "interrupts": sh("cat /proc/interrupts"),
         "timer": sh(os.path.join(HERE, "bin", "P") + " timer"),
         "ps": sh("ps -eo pid,psr,pcpu,comm --sort=-pcpu | head -15"),
+        "verify_addr": sh("cd " + HERE + "/bin && for f in P P_pad* N N_pad*; do echo $f $(nm $f | grep ' T mldsa44_verify'); done"),
         "runner_name": os.environ.get("RUNNER_NAME", ""),
         "job_index": os.environ.get("JOB_INDEX", ""),
     }
@@ -91,10 +92,12 @@ def busy_on(skip):
     ]
 
 
-def aa(scheme, cpu, d):
+def aa(scheme, cpu, d, a=None, b=None, blocks=None):
     """One A/A measurement: warm-up of both sides, then BLOCKS blocks."""
     os.makedirs(d, exist_ok=True)
-    a, b = scheme + "a", scheme + "b"  # b plays the reference, a the candidate
+    a = a or scheme + "a"  # the candidate
+    b = b or scheme + "b"  # plays the reference
+    BLOCKS = blocks or globals()["BLOCKS"]
     tb(a, cpu, os.path.join(d, "warm_c.bin"), PASSES)
     tb(b, cpu, os.path.join(d, "warm_b.bin"), PASSES)
     secs = []
@@ -129,6 +132,14 @@ def main():
                         p.kill()
                         p.wait()
                 print(f"rep {rep} {name} {s}: {runs[-1]['secs_total']:.1f}s", flush=True)
+    # Layout: the same code moved by 16..64 bytes, against the original.
+    for s in SCHEMES:
+        for pad in (16, 32, 48, 64):
+            t0 = time.monotonic()
+            secs = aa(s, 1, os.path.join(OUT, "layout", s, f"pad{pad}"), a=f"{s}_pad{pad}", b=s, blocks=8)
+            runs.append({"scheme": s, "config": f"layout_pad{pad}", "rep": 0,
+                         "secs_total": time.monotonic() - t0, "secs_runs": secs})
+            print(f"layout {s} pad{pad}: {runs[-1]['secs_total']:.1f}s", flush=True)
     m["runs"] = runs
     m["secs_all"] = time.monotonic() - t_start
     m["loadavg_end"] = sh("cat /proc/loadavg").strip()
